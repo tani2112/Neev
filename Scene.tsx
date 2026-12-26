@@ -1,5 +1,5 @@
 import React from "react";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls, ContactShadows } from "@react-three/drei";
 import { colors } from "./data";
 const range = (n) => Array.from({ length: n }, (_, i) => i);
@@ -64,6 +64,29 @@ function Crane() {
     </group>
   );
 }
+function Level({ floor, p, hero, split, children, onClick }) {
+  const ref = React.useRef<any>(null);
+  const rise = (floor - 1) * (split ? 3 : 1.85);
+  const part = hero ? Math.min(1, Math.max(0, (p - 9 * (floor - 1)) / 62)) : 1;
+  const y = rise + (hero ? (floor - 1) * (1 - part) * 0.37 : 0);
+  const x = hero ? (floor % 2 ? 1 : -1) * (1 - part) * 0.62 : 0;
+  const initial = React.useRef([x, y, 0] as [number, number, number]);
+  useFrame(({ invalidate }, dt) => {
+    const group = ref.current;
+    const decay = matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? 1
+      : 1 - Math.exp(-10 * Math.min(dt, 0.08));
+    group.position.y += (y - group.position.y) * decay;
+    group.position.x += (x - group.position.x) * decay;
+    if (Math.abs(y - group.position.y) + Math.abs(x - group.position.x) > 0.001)
+      invalidate();
+  });
+  return (
+    <group ref={ref} position={initial.current} onClick={onClick}>
+      {children}
+    </group>
+  );
+}
 export default function Scene({
   levels,
   night,
@@ -78,7 +101,7 @@ export default function Scene({
       dpr={[1, 1.5]}
       camera={{
         position: [14, 14, 23],
-        fov: hero ? 41 : 43,
+        fov: hero ? 42 : 43,
         zoom: zoom * (split ? 0.8 : 1),
       }}
       frameloop="demand"
@@ -112,21 +135,16 @@ export default function Scene({
         <Crane />
         {levels.map(
           ({ floor, state, p }) =>
-            p > 0 && (
-              <group
+            (p > 0 || (!hero && state === "Delayed")) && (
+              <Level
                 key={floor}
-                position={[
-                  0,
-                  (floor - 1) * (split ? 3 : 1.85) +
-                    (hero ? (100 - p) * floor * 0.001 : 0),
-                  0,
-                ]}
+                {...{ floor, p, hero, split }}
                 onClick={(e) => {
                   e.stopPropagation();
                   select(floor);
                 }}
               >
-                {b(0, 0.12, 0, 9, 0.24, 6.6, cream)}
+                {b(0, 0.12, 0, 9, 0.24, 6.6, hero ? cream : colors[state])}
                 {b(
                   0,
                   0.12,
@@ -136,7 +154,15 @@ export default function Scene({
                   0.03,
                   hero ? wood : colors[state],
                 )}
-                {b(0, 1, 0, 7.9, 1.7, 5.1, night ? "#fdb65c" : "#49727b")}
+                {b(
+                  0,
+                  1,
+                  0,
+                  7.9,
+                  1.7,
+                  5.1,
+                  hero ? (night ? "#fdb65c" : "#49727b") : colors[state],
+                )}
                 {range(13).map((i) => (
                   <group key={i}>
                     {b(i * 0.65 - 3.9, 1, 2.57, 0.058, 1.65, 0.09, metal)}
@@ -176,7 +202,7 @@ export default function Scene({
                     {tree(2.6, 1, 0.85)}
                   </>
                 )}
-              </group>
+              </Level>
             ),
         )}
         {range(4).map((i) => (

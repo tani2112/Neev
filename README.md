@@ -20,7 +20,7 @@ Projects scope site records, contractors, workers, tasks, materials, invoices an
 
 The slider interpolates earlier progress from task start and uses planned percentages as a lower bound for future dates. Status colours describe current risk. These are simulations without historical snapshots. The forecast extrapolates individual rates assuming parallel work and proportional crew scaling. Budget estimates divide paid invoices by the overall completion fraction. Contractor scores average the three entered ratings.
 
-Studio uses a top-down plan with one movable furniture item per room. Prices assume 20 square metres. Approval locks that room, requests flooring and schedules installation. Use reset to repeat.
+Studio offers a rotatable 3D review and a floor plan with one movable furniture item per room. Prices assume 20 square metres. Client approval locks that room, requests flooring, schedules installation and adds a pending invoice. The invoice only affects paid spending once set to Paid. Use reset to repeat.
 
 Local demo roles provide different interfaces without secure authentication. No server, sync or backup. Keep photos small to avoid localStorage limits. Reset replaces local changes.
 
@@ -35,3 +35,11 @@ Choose an area on the model, the mini-map or the detail card's menu. Drag or use
 Each project's operations screen uses the same 8,500 sq ft, 12-unit architectural template. Palm Heights has example owner, permit and manager information. Floor tasks map to West Wing (1), Entrance Gallery (2), Central Courtyard (3), Garden Library (4) and East Workstations (5). Costs allocate the existing budget by area. The project score averages the contractor ratings. Landscape ratings and usable space are illustrative plan inputs. Readiness follows task progress. Utilisation counts usable space in zones where work has started. The date controls model past activity by assuming steady progress from task start. There is no live sensor feed.
 
 See [asset provenance and build instructions](art/README.md) for the original local GLB, PBR surfaces and lighting bake.
+
+## Everyday actions
+
+Managers can select **Plan work** from Overview, Tasks or the + menu in Site Operations to assign tasks, set dates, specify materials and adjust the project budget. Managers and contractors use **Site update** to submit progress, check attendance, subtract stock and flag an issue in a single save. **Activity** shows changes to the current project from the latest 100 saved events in this browser.
+
+Updated records feed the floor colours, site readiness, stock warnings, cost estimates and reports. Future delays are estimated from the current rate of work. Over-budget invoices include pending commitments. The dashboard still shows paid amounts separately.
+
+The landing page assembles floors on scroll. Slower transitions and animation effects respect the browser's reduced-motion setting.

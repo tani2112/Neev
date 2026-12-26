@@ -1,3 +1,4 @@
+import ProjectTools from "./ProjectTools";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
@@ -84,6 +85,7 @@ function Chart({
       </div>
       <div
         className="op-bars"
+        key={when}
         role="img"
         aria-label={
           ready
@@ -107,6 +109,7 @@ function Chart({
           >
             <i
               style={{
+                animationDelay: i * 13 + "ms",
                 height:
                   (ready ? Math.min(99, v * 1.32 + 8) : 13 + v * 0.65) + "%",
                 color: ready
@@ -314,6 +317,7 @@ export default function Operations({ alerts, allowed }: Props) {
       {logo}
       <div className="op-tabs">{tabBar}</div>
       <div className="op-tools">
+        <ProjectTools key={project} compact />
         <button
           onClick={() => pop("Navigation")}
           aria-label="Navigation"
@@ -407,7 +411,7 @@ export default function Operations({ alerts, allowed }: Props) {
           <Ellipsis />
         </button>
       </div>
-      <div className="op-zone" aria-live="polite">
+      <div className="op-zone" key={zone.name} aria-live="polite">
         {zone.name}
       </div>
       <div className="op-tags">

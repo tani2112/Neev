@@ -107,8 +107,35 @@ export const useData = create<any>()(
       role: "",
       night: false,
       designs: {},
-      save: (patch) =>
-        set(patch.rows ? { ...patch, updatedAt: Date.now() } : patch),
+      historyLog: [],
+      save: (patch, message?: string) =>
+        set((prev) => {
+          if (!patch.rows) return patch;
+          const at = Date.now();
+          if (patch.historyLog) return { ...patch, updatedAt: at };
+          const record =
+            patch.rows.find((r) => !prev.rows.includes(r)) ||
+            prev.rows.find((r) => !patch.rows.includes(r));
+          if (!record && !message) return patch;
+          const action =
+            patch.rows.length < prev.rows.length
+              ? "Removed"
+              : prev.rows.some((r) => r.id === record?.id)
+                ? "Updated"
+                : "Added";
+          const event = {
+            id: crypto.randomUUID(),
+            project: record?.project || prev.project,
+            at,
+            role: prev.role || roles[0],
+            text: message || action + " · " + record.kind + " · " + record.name,
+          };
+          return {
+            ...patch,
+            updatedAt: at,
+            historyLog: [event, ...(prev.historyLog || [])].slice(0, 100),
+          };
+        }),
     }),
     { name: "siteverse-v1" },
   ),

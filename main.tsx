@@ -26,6 +26,9 @@ import {
 import { motion } from "framer-motion";
 import "@fontsource-variable/manrope";
 import "./style.css";
+import ProjectTools from "./ProjectTools";
+import "./motion.css";
+import { useReducedMotion } from "framer-motion";
 import {
   useData,
   day,
@@ -41,6 +44,7 @@ import {
   type Row,
 } from "./data";
 import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer } from "recharts";
+const RoomView = lazy(() => import("./RoomView"));
 const Operations = lazy(() => import("./Operations"));
 const Scene = lazy(() => import("./Scene"));
 const web = !!document.createElement("canvas").getContext("webgl2");
@@ -62,6 +66,39 @@ function App() {
     [filter, H] = S(""),
     [edit, A] = S<Row | null>(null),
     [extra, W] = S(0);
+  const reduce = useReducedMotion();
+  E(() => {
+    if (reduce) return;
+    function ripple(e: PointerEvent) {
+      const target = (e.target as Element).closest("button,a");
+      if (!target || target.matches(":disabled") || e.button !== 0) return;
+      const ring = document.createElement("span");
+      Object.assign(ring.style, {
+        position: "fixed",
+        left: e.clientX + "px",
+        top: e.clientY + "px",
+        pointerEvents: "none",
+        borderRadius: "100%",
+        width: "36px",
+        height: "36px",
+        zIndex: "999",
+        boxShadow: "0 0 0 1px #63ab9b88,inset 0 0 0 1px #ffffff99",
+        background: "#b3f8e328",
+      });
+      const parent = target.closest("dialog") || document.body;
+      parent.appendChild(ring);
+      const anim = ring.animate(
+        [
+          { opacity: 1, transform: "translate(-50%,-50%) scale(.18)" },
+          { opacity: 0, transform: "translate(-50%,-50%) scale(1.85)" },
+        ],
+        { duration: 455, easing: "ease-out" },
+      );
+      anim.onfinish = () => ring.remove();
+    }
+    document.addEventListener("pointerdown", ripple);
+    return () => document.removeEventListener("pointerdown", ripple);
+  }, [reduce]);
   let hero = !page,
     manager = role === roles[0],
     client = role === roles[2],
@@ -111,7 +148,10 @@ function App() {
           " needed · reorder",
       );
   });
-  let forecasts = tasks
+  const committed = sum(list("Budget"));
+  if (committed > proj.budget)
+    alerts.push("Invoices exceed budget by " + money(committed - proj.budget));
+  let forecasts: Row[] = tasks
     .filter((t) => t.progress < 100)
     .map((t) => {
       let elapsed = days(day(), t.start),
@@ -128,6 +168,17 @@ function App() {
         );
       return { ...t, finish, rate, elapsed };
     });
+  for (const f of forecasts) {
+    if (f.due >= day() && f.finish > f.due)
+      alerts.push(
+        f.name +
+          " · projected " +
+          days(f.finish, f.due) +
+          " days late at " +
+          f.rate.toFixed(1) +
+          "% per day",
+      );
+  }
   let smart = (
     <article>
       <h3>
@@ -183,7 +234,9 @@ function App() {
         );
       return {
         floor,
-        p: hero ? Math.min(100, Math.max(0, scroll * 0.6 + 10)) : p,
+        p: hero
+          ? Math.min(100, Math.max(0, reduce ? 100 : scroll * 0.36 + 12))
+          : p,
         state:
           p === 100
             ? "Completed"
@@ -195,7 +248,12 @@ function App() {
       };
     });
   E(() => {
-    window.onscroll = () => L(window.scrollY);
+    window.onscroll = () => {
+      if (!page && !reduce) L(Math.min(window.scrollY, 600));
+    };
+    T(0);
+    F(0);
+    W(0);
     window.scrollTo(0, 0);
     M(false);
     Q(route.state?.searchRecord || "");
@@ -352,8 +410,16 @@ function App() {
             >
               <XAxis dataKey="name" />
               <Tooltip />
-              <Bar dataKey="planned" fill="#c8cabe" />
-              <Bar dataKey="actual" fill="#139584" />
+              <Bar
+                isAnimationActive={!reduce}
+                dataKey="planned"
+                fill="#c8cabe"
+              />
+              <Bar
+                isAnimationActive={!reduce}
+                dataKey="actual"
+                fill="#139584"
+              />
             </BarChart>
           </ResponsiveContainer>
         </article>
@@ -368,6 +434,7 @@ function App() {
     </>
   );
   let content = overview;
+  const [in3D, show3D] = S(web);
   let [room, R] = S("Living room"),
     dk = project + room,
     d = designs[dk] || {
@@ -420,124 +487,206 @@ function App() {
               </select>
             </label>
           ))}
-          <h2>{money(cost)}</h2>
+          <p>
+            20 m² flooring {money(d.flooring === "Oak" ? 54000 : 78000)}
+            <br />
+            Lighting {money(d.lighting === "Warm" ? 7000 : 9000)} ·{" "}
+            {d.furniture} {money(d.furniture === "Sofa" ? 32000 : 19000)}
+          </p>
+          <h2 key={cost} className="cost-pop">
+            {money(d.cost ?? cost)}
+          </h2>
           {d.approved ? (
-            "Approved · installation scheduled"
+            <div className="approval">
+              <b>Approved · installation scheduled</b>
+              <p>
+                {d.cost
+                  ? "Task, material request and pending invoice saved."
+                  : "Task and material request saved."}
+              </p>
+              <button className="primary" onClick={() => open("Overview")}>
+                Back to overview <ArrowRight />
+              </button>
+            </div>
           ) : client ? (
             <button
               className="primary"
               onClick={() => {
                 let id = crypto.randomUUID(),
-                  base = { project, floor: 2 };
-                save({
-                  rows: [
-                    ...rows,
-                    {
-                      ...base,
-                      kind: "Materials",
-                      id,
-                      name: room + " " + d.flooring + " (m²)",
-                      used: 0,
-                      stock: 0,
-                      reorder: 20,
-                      requested: 20,
+                  base = { project, floor: 2 },
+                  contractor =
+                    list("Contractors").find((r) => r.name === "Arc Interiors")
+                      ?.id ||
+                    list("Contractors")[0]?.id ||
+                    "";
+                save(
+                  {
+                    rows: [
+                      ...rows,
+                      {
+                        ...base,
+                        kind: "Materials",
+                        id,
+                        name: room + " " + d.flooring + " (m²)",
+                        used: 0,
+                        stock: 0,
+                        reorder: 20,
+                        requested: 20,
+                      },
+                      {
+                        ...base,
+                        kind: "Tasks",
+                        id: crypto.randomUUID(),
+                        name:
+                          room +
+                          " · " +
+                          d.furniture +
+                          " / " +
+                          d.lighting +
+                          " / " +
+                          d.wall,
+                        material: id,
+                        quantity: 20,
+                        start: day(1),
+                        due: day(15),
+                        contractor,
+                        dependency: "",
+                        type: "Task",
+                        progress: 0,
+                      },
+                      {
+                        kind: "Budget",
+                        project,
+                        id: crypto.randomUUID(),
+                        name: room + " · " + d.flooring + " interior",
+                        amount: cost,
+                        contractor,
+                        category: "Interiors",
+                        status: "Pending",
+                      },
+                    ],
+                    designs: {
+                      ...designs,
+                      [dk]: { ...d, cost, approved: true },
                     },
-                    {
-                      ...base,
-                      kind: "Tasks",
-                      id: crypto.randomUUID(),
-                      name:
-                        room +
-                        " · " +
-                        d.furniture +
-                        " / " +
-                        d.lighting +
-                        " / " +
-                        d.wall,
-                      material: id,
-                      quantity: 20,
-                      start: day(1),
-                      due: day(15),
-                      contractor: list("Contractors")[0]?.id || "",
-                      dependency: "",
-                      type: "Task",
-                      progress: 0,
-                    },
-                  ],
-                  designs: { ...designs, [dk]: { ...d, approved: true } },
-                });
-                N("Approved · task and materials added");
+                  },
+                  room +
+                    " approved · " +
+                    money(cost) +
+                    " · L2 installation, 20 m² " +
+                    d.flooring +
+                    " and pending invoice added",
+                );
+                N("Approved · project updated");
               }}
             >
               Approve design
             </button>
           ) : (
-            "Switch to Client to approve"
+            <button
+              className="primary"
+              onClick={() => save({ role: roles[2] })}
+            >
+              Review as Client
+            </button>
           )}
         </article>
         <article>
-          <div
-            style={{
-              aspectRatio: "1",
-              position: "relative",
-              border: "24px solid " + d.wall,
-              background:
-                "radial-gradient(circle at 70% 25%," +
-                (d.lighting === "Warm" ? "#ffe39ccc" : "#d5edffcc") +
-                ",transparent 70%),repeating-linear-gradient(90deg,transparent 0 9%,#39281625 9% 9.5%)," +
-                (d.flooring === "Oak" ? "#b98454" : "#eeeae3"),
-              boxShadow: "inset 12px 16px 26px #37241950",
-            }}
-          >
-            <div
-              style={{
-                position: "absolute",
-                inset: "23%",
-                background: "#fff6e466",
-                borderRadius: "50%",
-              }}
-            />
-            <div
-              className="seat"
-              style={{
-                left: d.x + "%",
-                top: d.y + "%",
-                background: d.furniture === "Sofa" ? "#355f58" : "#814b32",
-                borderRadius: d.furniture === "Sofa" ? 19 : 2,
-              }}
-              onPointerDown={(e) =>
-                e.currentTarget.setPointerCapture(e.pointerId)
-              }
-              onPointerMove={(e) => {
-                if (
-                  !d.approved &&
-                  e.currentTarget.hasPointerCapture(e.pointerId)
-                ) {
-                  let el = e.currentTarget.parentElement,
-                    r = el.getBoundingClientRect();
-                  design({
-                    x: Math.min(
-                      66,
-                      Math.max(
-                        0,
-                        ((e.clientX - r.left - 24) / el.clientWidth) * 100 - 17,
-                      ),
-                    ),
-                    y: Math.min(
-                      80,
-                      Math.max(
-                        0,
-                        ((e.clientY - r.top - 24) / el.clientHeight) * 100 - 10,
-                      ),
-                    ),
-                  });
-                }
-              }}
-            >
-              {d.furniture}
+          {web && (
+            <div className="row room-tabs">
+              <button
+                className={in3D ? "primary" : ""}
+                onClick={() => show3D(true)}
+              >
+                3D review
+              </button>
+              <button
+                className={!in3D ? "primary" : ""}
+                onClick={() => show3D(false)}
+              >
+                Floor plan
+              </button>
             </div>
-          </div>
-          {!d.approved && <p>Drag furniture to reposition</p>}
+          )}
+          {in3D ? (
+            <>
+              <div className="room-preview">
+                <Suspense fallback={<p>Preparing the room…</p>}>
+                  <RoomView d={d} />
+                </Suspense>
+              </div>
+              <p>
+                Drag to orbit. Scroll to zoom. Use Floor plan to move furniture.
+              </p>
+            </>
+          ) : (
+            <>
+              <div
+                style={{
+                  aspectRatio: "1",
+                  position: "relative",
+                  border: "24px solid " + d.wall,
+                  background:
+                    "radial-gradient(circle at 70% 25%," +
+                    (d.lighting === "Warm" ? "#ffe39ccc" : "#d5edffcc") +
+                    ",transparent 70%),repeating-linear-gradient(90deg,transparent 0 9%,#39281625 9% 9.5%)," +
+                    (d.flooring === "Oak" ? "#b98454" : "#eeeae3"),
+                  boxShadow: "inset 12px 16px 26px #37241950",
+                }}
+              >
+                <div
+                  style={{
+                    position: "absolute",
+                    inset: "23%",
+                    background: "#fff6e466",
+                    borderRadius: "50%",
+                  }}
+                />
+                <div
+                  className="seat"
+                  style={{
+                    left: d.x + "%",
+                    top: d.y + "%",
+                    background: d.furniture === "Sofa" ? "#355f58" : "#814b32",
+                    borderRadius: d.furniture === "Sofa" ? 19 : 2,
+                  }}
+                  onPointerDown={(e) =>
+                    e.currentTarget.setPointerCapture(e.pointerId)
+                  }
+                  onPointerMove={(e) => {
+                    if (
+                      !d.approved &&
+                      e.currentTarget.hasPointerCapture(e.pointerId)
+                    ) {
+                      let el = e.currentTarget.parentElement,
+                        r = el.getBoundingClientRect();
+                      design({
+                        x: Math.min(
+                          66,
+                          Math.max(
+                            0,
+                            ((e.clientX - r.left - 24) / el.clientWidth) * 100 -
+                              17,
+                          ),
+                        ),
+                        y: Math.min(
+                          80,
+                          Math.max(
+                            0,
+                            ((e.clientY - r.top - 24) / el.clientHeight) * 100 -
+                              10,
+                          ),
+                        ),
+                      });
+                    }
+                  }}
+                >
+                  {d.furniture}
+                </div>
+              </div>
+              {!d.approved && <p>Drag furniture to reposition</p>}
+            </>
+          )}
         </article>
       </div>
     );
@@ -615,7 +764,14 @@ function App() {
         <button
           onClick={() => {
             if (confirm("Replace all local data?")) {
-              save({ rows: seed(), project: "p", designs: {}, bookmarks: {} });
+              save({
+                rows: seed(),
+                project: "p",
+                designs: {},
+                bookmarks: {},
+                historyLog: [],
+                recentTask: {},
+              });
               N("Demo restored");
             }
           }}
@@ -1066,53 +1222,60 @@ function App() {
       )}
       {hero ? (
         <>
-          <section>
-            {scene}
-            {tools}
-            <motion.div
-              className="copy"
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-            >
-              <small>
-                <span /> CONSTRUCTION MANAGEMENT
-              </small>
-              <h1>
-                See your entire
-                <br />
-                project, live,
-                <br />
-                <em>in 3D.</em>
-              </h1>
-              <p>
-                Track progress, coordinate contractors and manage costs in one
-                interactive site model.
-              </p>
-              <div className="row">
-                {demo}
-                <button
-                  className="glass"
-                  onClick={() => {
-                    if (!role) save({ role: roles[0] });
-                    open("Operations");
-                  }}
-                >
-                  <Box /> Explore site
-                </button>
-              </div>
-            </motion.div>
-            <article className="badge">
-              <small>
-                <span /> LIVE SITE
-              </small>
-              <h3>{proj.name}</h3>
-              {progress}% complete
-              <progress value={progress} max="100" />
-            </article>
-            <div className="hint row">
-              <Mouse /> Scroll to assemble
-            </div>
-          </section>
+          <div className="build-scroll">
+            <section>
+              {scene}
+              {tools}
+              <motion.div
+                className="copy"
+                initial={reduce ? false : { opacity: 0, y: 18 }}
+                animate={{ opacity: 1, y: 0 }}
+              >
+                <small>
+                  <span /> CONSTRUCTION MANAGEMENT
+                </small>
+                <h1>
+                  See your entire
+                  <br />
+                  project, live,
+                  <br />
+                  <em>in 3D.</em>
+                </h1>
+                <p>
+                  Track progress, coordinate contractors and manage costs in one
+                  interactive site model.
+                </p>
+                <div className="row">
+                  {demo}
+                  <button
+                    className="glass"
+                    onClick={() => {
+                      if (!role) save({ role: roles[0] });
+                      open("Operations");
+                    }}
+                  >
+                    <Box /> Explore site
+                  </button>
+                </div>
+              </motion.div>
+              <article className="badge">
+                <small>
+                  <span /> LIVE SITE
+                </small>
+                <h3>{proj.name}</h3>
+                {progress}% complete
+                <progress value={progress} max="100" />
+              </article>
+              <button
+                className="hint row"
+                onClick={() =>
+                  document.querySelector("footer").scrollIntoView()
+                }
+              >
+                <Mouse /> Scroll to assemble
+              </button>
+            </section>
+          </div>
           <footer className="grid3">
             {[
               [
@@ -1131,7 +1294,13 @@ function App() {
                 "Arrange furniture and approve finishes.",
               ],
             ].map(([I, t, d]: any, i) => (
-              <article key={t}>
+              <motion.article
+                key={t}
+                initial={reduce ? false : { opacity: 0, y: 32 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.52, delay: i * 0.1 }}
+                viewport={{ once: true }}
+              >
                 <I />
                 <h3>{t}</h3>
                 {d}
@@ -1143,12 +1312,12 @@ function App() {
                 >
                   Explore <ArrowRight />
                 </button>
-              </article>
+              </motion.article>
             ))}
           </footer>
         </>
       ) : (
-        <div className="wrap">
+        <div className="wrap" key={page}>
           {!role || page === "Login" ? (
             <article>
               <small>DEMO WORKSPACE</small>
@@ -1171,7 +1340,18 @@ function App() {
               <small>
                 {role} / {proj.city}
               </small>
-              <h2>{page}</h2>
+              <div className="title-line">
+                <h2>{page}</h2>
+                {[
+                  "Overview",
+                  "Tasks",
+                  "Sites",
+                  "Projects",
+                  "Workers",
+                  "Issues",
+                  "Materials",
+                ].includes(page) && <ProjectTools key={project} />}
+              </div>
               {content}
             </>
           )}
@@ -1187,15 +1367,20 @@ createRoot(document.querySelector("#root")!).render(
   </HashRouter>,
 );
 function Counter({ value }) {
+  const reduced = useReducedMotion();
   let [n, set] = S(0);
   E(() => {
+    if (reduced) {
+      set(parseInt(value));
+      return;
+    }
     let i = 0,
       id = setInterval(() => {
         set(Math.round((parseInt(value) * ++i) / 16));
         if (i === 16) clearInterval(id);
       }, 24);
     return () => clearInterval(id);
-  }, [value]);
+  }, [value, reduced]);
   return (
     <h2>
       {n}
