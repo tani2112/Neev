@@ -603,7 +603,7 @@ function App() {
             ),
         ].join("\n"),
       );
-    a.download = "SiteVerse.csv";
+    a.download = "Neev.csv";
     a.click();
   };
   if (page === "Settings")
@@ -967,7 +967,7 @@ function App() {
       <header>
         <button className="brand" onClick={() => go("/")}>
           <Layers />
-          SiteVerse
+          Neev
         </button>
         {hero && (
           <nav>

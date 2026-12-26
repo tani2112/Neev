@@ -1,5 +1,5 @@
 {
-  "name": "siteverse",
+  "name": "neev",
   "type": "module",
   "scripts": {
     "build": "tsc && vite build",

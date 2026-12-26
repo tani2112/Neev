@@ -1,6 +1,6 @@
 # Three-minute walkthrough
 
-**0:00–0:25** Scroll the landing page and rotate the tower. “A delay on one floor affects crews, purchasing and handover. SiteVerse brings those decisions into one view.” Open demo as Project Manager.
+**0:00–0:25** Scroll the landing page and rotate the tower. “A delay on one floor affects crews, purchasing and handover. Neev brings those decisions into one view.” Open demo as Project Manager.
 
 **0:25–0:55** Compare 68% progress with budget used. Separate the levels, select L3, inspect its contractor and open issue. Reset, play the timeline and pause.
 

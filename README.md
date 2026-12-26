@@ -1,4 +1,4 @@
-# SiteVerse
+# Neev
 See your entire project, live, in 3D.
 
 Construction management demo for Neev. Use Node 24 and npm.
