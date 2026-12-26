@@ -25,3 +25,13 @@ Studio uses a top-down plan with one movable furniture item per room. Prices ass
 Local demo roles provide different interfaces without secure authentication. No server, sync or backup. Keep photos small to avoid localStorage limits. Reset replaces local changes.
 
 [Three-minute walkthrough](DEMO.md)
+
+## Site Operations
+
+[Open Site Operations](https://neev-build.duskymarshmallow512.chatgpt.site/#/Operations) or use **Site Operations** on the landing page or the Overview dashboard. **Overview** in the new screen returns to the existing floor view. Opening a direct operations link with no previously selected role uses the manager demo. Existing role selections carry over.
+
+Choose an area on the model, the mini-map or the detail card's menu. Drag or use the directional pad and zoom buttons to change the framing. Visit opens an orbitable close-up. Drag horizontally there to rotate. With WebGL unavailable the same controls pan and zoom the baked view. Bookmarks are local to the current project and browser. QR links share the area name and use the recipient's local demo records.
+
+Each project's operations screen uses the same 8,500 sq ft, 12-unit architectural template. Palm Heights has example owner, permit and manager information. Floor tasks map to West Wing (1), Entrance Gallery (2), Central Courtyard (3), Garden Library (4) and East Workstations (5). Costs allocate the existing budget by area. The project score averages the contractor ratings. Landscape ratings and usable space are illustrative plan inputs. Readiness follows task progress. Utilisation counts usable space in zones where work has started. The date controls model past activity by assuming steady progress from task start. There is no live sensor feed.
+
+See [asset provenance and build instructions](art/README.md) for the original local GLB, PBR surfaces and lighting bake.

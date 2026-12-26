@@ -107,7 +107,8 @@ export const useData = create<any>()(
       role: "",
       night: false,
       designs: {},
-      save: (patch) => set(patch),
+      save: (patch) =>
+        set(patch.rows ? { ...patch, updatedAt: Date.now() } : patch),
     }),
     { name: "siteverse-v1" },
   ),

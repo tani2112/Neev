@@ -41,10 +41,12 @@ import {
   type Row,
 } from "./data";
 import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer } from "recharts";
+const Operations = lazy(() => import("./Operations"));
 const Scene = lazy(() => import("./Scene"));
 const web = !!document.createElement("canvas").getContext("webgl2");
 function App() {
-  let page = decodeURIComponent(useLocation().pathname.slice(1)),
+  let route = useLocation(),
+    page = decodeURIComponent(route.pathname.slice(1)),
     go = useNavigate(),
     { rows, project, role, night, save, designs } = useData(),
     [floor, F] = S(0),
@@ -196,7 +198,7 @@ function App() {
     window.onscroll = () => L(window.scrollY);
     window.scrollTo(0, 0);
     M(false);
-    Q("");
+    Q(route.state?.searchRecord || "");
     H("");
     A(null);
     P(false);
@@ -613,7 +615,7 @@ function App() {
         <button
           onClick={() => {
             if (confirm("Replace all local data?")) {
-              save({ rows: seed(), project: "p", designs: {} });
+              save({ rows: seed(), project: "p", designs: {}, bookmarks: {} });
               N("Demo restored");
             }
           }}
@@ -962,6 +964,21 @@ function App() {
       </>
     );
   }
+  if (page === "Operations")
+    return (
+      <Suspense
+        fallback={
+          <div
+            style={{
+              background: "#746554 url(/operations/atrium.webp) center / cover",
+              height: "100dvh",
+            }}
+          />
+        }
+      >
+        <Operations alerts={alerts} allowed={allowed} />
+      </Suspense>
+    );
   return (
     <main className={night ? "night" : ""}>
       <header>
@@ -987,6 +1004,7 @@ function App() {
             >
               3D experience
             </a>
+            <a href="#/Operations">Site Operations</a>
           </nav>
         )}
         {!hero && role && page !== "Login" && (
@@ -994,6 +1012,12 @@ function App() {
             <button onClick={() => M(!menu)}>
               <Menu /> {page}
             </button>
+            {page === "Overview" && (
+              <button className="primary" onClick={() => open("Operations")}>
+                <Building2 />
+                Site Operations
+              </button>
+            )}
             <select
               value={project}
               onChange={(e) => {
@@ -1026,6 +1050,7 @@ function App() {
       </header>
       {menu && (
         <article className="menu">
+          <button onClick={() => open("Operations")}>Site Operations</button>
           {allowed.map((p) => (
             <button
               key={p}
@@ -1068,8 +1093,8 @@ function App() {
                 <button
                   className="glass"
                   onClick={() => {
-                    save({ role: roles[0] });
-                    open("Overview");
+                    if (!role) save({ role: roles[0] });
+                    open("Operations");
                   }}
                 >
                   <Box /> Explore site
